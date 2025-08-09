@@ -10,10 +10,7 @@ import com.x3bits.springaireactagent.core.event.LlmMessageEvent;
 import com.x3bits.springaireactagent.core.event.ReActAgentEvent;
 import com.x3bits.springaireactagent.core.message.BranchMessageItem;
 import com.x3bits.springaireactagent.web.dto.*;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.messages.MessageType;
-import org.springframework.ai.chat.messages.ToolResponseMessage;
-import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.messages.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.codec.ServerSentEvent;
@@ -130,7 +127,7 @@ public class ChatController {
 
     private List<Map<String, Object>> parseContent(BranchMessageItem item) {
         List<Map<String, Object>> content = new ArrayList<>();
-        org.springframework.ai.chat.messages.Message message = item.message();
+        Message message = item.message();
 
         if (message instanceof UserMessage userMessage) {
             // 用户消息
@@ -140,6 +137,20 @@ public class ChatController {
             content.add(userContent);
 
         } else if (message instanceof AssistantMessage assistantMessage) {
+            // 助手消息 - 处理文本内容
+            String text = assistantMessage.getText();
+            if (text != null && !text.trim().isEmpty()) {
+                Map<String, Object> textContent = new HashMap<>();
+                textContent.put("type", "assistantContent");
+
+                Map<String, Object> textData = new HashMap<>();
+                textData.put("type", "text");
+                textData.put("content", text);
+
+                textContent.put("data", textData);
+                content.add(textContent);
+            }
+
             // 助手消息 - 处理工具调用
             if (assistantMessage.hasToolCalls()) {
                 for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
@@ -168,20 +179,6 @@ public class ChatController {
                     toolCallContent.put("data", toolCallData);
                     content.add(toolCallContent);
                 }
-            }
-
-            // 助手消息 - 处理文本内容
-            String text = assistantMessage.getText();
-            if (text != null && !text.trim().isEmpty()) {
-                Map<String, Object> textContent = new HashMap<>();
-                textContent.put("type", "assistantContent");
-
-                Map<String, Object> textData = new HashMap<>();
-                textData.put("type", "text");
-                textData.put("content", text);
-
-                textContent.put("data", textData);
-                content.add(textContent);
             }
 
         } else if (message instanceof ToolResponseMessage toolResponseMessage) {
@@ -250,6 +247,17 @@ public class ChatController {
                     .build();
             sink.next(startEvent);
 
+            // 处理文本内容
+            String text = assistantMessage.getText();
+            if (text != null && !text.trim().isEmpty()) {
+                TextContentData textContentData = TextContentData.of(text);
+                SseResponse textResponse = SseResponse.assistantContent(textContentData);
+                ServerSentEvent<SseResponse> textEvent = ServerSentEvent.<SseResponse>builder()
+                        .data(textResponse)
+                        .build();
+                sink.next(textEvent);
+            }
+
             // 处理工具调用
             if (assistantMessage.hasToolCalls()) {
                 for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
@@ -270,17 +278,6 @@ public class ChatController {
                             .build();
                     sink.next(toolCallEvent);
                 }
-            }
-
-            // 处理文本内容
-            String text = assistantMessage.getText();
-            if (text != null && !text.trim().isEmpty()) {
-                TextContentData textContentData = TextContentData.of(text);
-                SseResponse textResponse = SseResponse.assistantContent(textContentData);
-                ServerSentEvent<SseResponse> textEvent = ServerSentEvent.<SseResponse>builder()
-                        .data(textResponse)
-                        .build();
-                sink.next(textEvent);
             }
 
         } else if (message instanceof ToolResponseMessage toolResponseMessage) {

@@ -63,6 +63,12 @@
                 <artifactId>spring-ai-react-agent-message-serializer-json</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <dependency>
+                <groupId>com.x3bits.springaireactagent</groupId>
+                <artifactId>spring-ai-react-agent-evaluation</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

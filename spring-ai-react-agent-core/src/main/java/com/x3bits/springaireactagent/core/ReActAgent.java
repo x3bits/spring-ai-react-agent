@@ -20,11 +20,11 @@ public interface ReActAgent {
     }
 
     interface Builder {
-        DefaultReActAgent.Builder messageSaver(BranchMessageSaver branchMessageSaver);
+        Builder messageSaver(BranchMessageSaver branchMessageSaver);
 
-        DefaultReActAgent.Builder systemPromptProvider(SystemPromptProvider systemPromptProvider);
+        Builder systemPromptProvider(SystemPromptProvider systemPromptProvider);
 
-        DefaultReActAgent.Builder systemPrompt(String systemPrompt);
+        Builder systemPrompt(String systemPrompt);
 
         ReActAgent build();
     }

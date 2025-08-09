@@ -79,6 +79,7 @@
 		<module>spring-ai-react-agent-message-serializer</module>
 		<module>spring-ai-react-agent-web</module>
 		<module>spring-ai-react-agent-starter</module>
+		<module>spring-ai-react-agent-evaluation</module>
 	</modules>
 
 </project>
