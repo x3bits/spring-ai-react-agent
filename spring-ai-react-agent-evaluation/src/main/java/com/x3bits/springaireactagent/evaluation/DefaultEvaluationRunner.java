@@ -8,30 +8,39 @@ import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 public class DefaultEvaluationRunner implements EvaluationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultEvaluationRunner.class);
 
+    private final Executor executor = Executors.newVirtualThreadPerTaskExecutor();
+
+
     @Override
     public Flux<CaseResult> run(ReActAgent reActAgent, List<Case> cases) {
         CaseRunner caseRunner = new DefaultCaseRunner();
 
-        return Flux.fromIterable(cases)
-                .flatMap(testCase -> {
-                    try {
-                        log.info("Running case: {}", testCase.name());
-                        CaseResult result = caseRunner.run(reActAgent, testCase);
-                        return Mono.just(result);
-                    } catch (Exception e) {
-                        CaseResult errorResult = new CaseResult(
-                                CaseResultType.EXCEPTION,
-                                "Unexpected error running case '" + testCase.name() + "': " + e.getMessage(),
-                                List.of()
-                        );
-                        return Mono.just(errorResult);
-                    }
-                });
+        return Flux.create(sink -> executor.execute(() ->  {
+            for (Case testCase : cases) {
+                try {
+                    log.info("Running case: {}", testCase.name());
+                    CaseResult result = caseRunner.run(reActAgent, testCase);
+                    sink.next(result);
+                } catch (Exception e) {
+                    log.info("Running case exception: {}", testCase.name(), e);
+                    CaseResult errorResult = new CaseResult(
+                            CaseResultType.EXCEPTION,
+                            "Unexpected error running case '" + testCase.name() + "': " + e.getMessage(),
+                            List.of()
+                    );
+                    sink.next(errorResult);
+                }
+            }
+            sink.complete();
+        }));
+
     }
 
 }

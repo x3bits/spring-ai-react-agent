@@ -104,6 +104,33 @@ export interface AgentListResponse {
     agents: string[];
 }
 
+export interface EvaluationRunRequest {
+    agentBeanName: string | null;
+    evaluationYaml: string;
+}
+
+export interface EvaluationResult {
+    caseName: string;
+    type: string;
+    message: string;
+    events: Array<{
+        user?: { text: string };
+        assistant?: {
+            text?: string;
+            toolCalls?: Array<{
+                id: string;
+                name: string;
+                args: Record<string, unknown>;
+            }>;
+        };
+        tool?: Array<{
+            id: string;
+            name: string;
+            data: unknown;
+        }>;
+    }>;
+}
+
 export interface UpdateThreadTitleRequest {
     threadId: string;
     title: string;
@@ -414,6 +441,86 @@ export class AgentService {
 
         const data: AgentListResponse = await response.json();
         return data.agents;
+    }
+
+    /**
+     * 运行评估
+     * @param request 评估请求参数
+     * @returns Observable<EvaluationResult>
+     */
+    public runEvaluation(request: EvaluationRunRequest): Observable<EvaluationResult> {
+        return new Observable<EvaluationResult>((observer: Observer<EvaluationResult>) => {
+            // 创建 AbortController 用于取消请求
+            const abortController = new AbortController();
+
+            // 使用 fetchEventSource 处理 SSE 流
+            fetchEventSource(`${AGENT_API_URL}/evaluation/run`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream',
+                },
+                body: JSON.stringify(request),
+                signal: abortController.signal,
+
+                // 连接打开时的回调
+                async onopen(response) {
+                    if (response.ok && response.headers.get('content-type')?.includes('text/event-stream')) {
+                        return; // 一切正常
+                    } else if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+                        // 4xx 错误通常不可重试
+                        throw new FatalError(`HTTP ${response.status}: ${response.statusText}`);
+                    } else {
+                        // 其他错误可以重试
+                        throw new RetriableError(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                },
+
+                // 接收到消息时的回调
+                onmessage(event: EventSourceMessage) {
+                    try {
+                        // 解析事件数据
+                        const evaluationResult: EvaluationResult = JSON.parse(event.data);
+                        observer.next(evaluationResult);
+
+                        // 检查是否是错误事件
+                        if (event.event === 'error') {
+                            throw new FatalError(event.data);
+                        }
+                    } catch (error) {
+                        if (error instanceof FatalError) {
+                            throw error;
+                        }
+                        console.error('Failed to parse SSE message:', error);
+                        // 解析错误不中断流，继续处理下一个消息
+                    }
+                },
+
+                // 连接意外关闭时的回调
+                onclose() {
+                    observer.complete();
+                },
+
+                // 错误处理回调
+                onerror(error) {
+                    console.error('SSE error:', error);
+                    observer.error(error);
+                    throw error; // 重新抛出以停止重试
+                },
+
+                // 重试配置
+                openWhenHidden: false, // 页面隐藏时不保持连接
+            }).catch(error => {
+                // 处理最终的错误
+                console.error('Final SSE error:', error);
+                observer.error(error);
+            });
+
+            // 返回清理函数
+            return () => {
+                abortController.abort();
+            };
+        });
     }
 }
 

@@ -1,6 +1,11 @@
 package com.x3bits.springaireactagent.starter;
 
+import com.x3bits.springaireactagent.evaluation.action.ActionSelector;
+import com.x3bits.springaireactagent.evaluation.action.PrebuiltActions;
+import com.x3bits.springaireactagent.evaluation.assertion.AssertionSelector;
+import com.x3bits.springaireactagent.evaluation.assertion.PrebuiltAssertions;
 import com.x3bits.springaireactagent.web.controller.ChatController;
+import com.x3bits.springaireactagent.web.controller.EvaluationController;
 import com.x3bits.springaireactagent.web.controller.ThreadController;
 import com.x3bits.springaireactagent.web.repository.ThreadRepository;
 import com.x3bits.springaireactagent.web.repository.MysqlThreadRepository;
@@ -86,6 +91,37 @@ public class ReActAgentAutoConfiguration {
     @ConditionalOnClass(ReActAgent.class)
     public ChatController chatController(ApplicationContext applicationContext) {
         return new ChatController(applicationContext);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnClass(ReActAgent.class)
+    public ActionSelector actionSelector() {
+        return ActionSelector.builder().addActions(PrebuiltActions.ACTIONS).build();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnClass(ReActAgent.class)
+    public AssertionSelector assertionSelector() {
+        return AssertionSelector.builder().addAssertions(PrebuiltAssertions.ASSERTIONS).build();
+    }
+
+    /**
+     * 自动配置EvaluationController
+     *
+     * @param applicationContext Spring应用上下文，用于获取ReActAgent Bean
+     * @return EvaluationController实例
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnClass(ReActAgent.class)
+    public EvaluationController evaluationController(
+            ApplicationContext applicationContext,
+            AssertionSelector assertionSelector,
+            ActionSelector actionSelector
+    ) {
+        return new EvaluationController(applicationContext, assertionSelector, actionSelector);
     }
 
     /**

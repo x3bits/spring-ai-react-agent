@@ -7,6 +7,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
+import reactor.util.annotation.NonNull;
 
 import java.io.IOException;
 
@@ -22,29 +23,27 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // 配置静态资源路径，确保API路径不受影响
-        registry.addResourceHandler("/springAiReactAgent/**")
+        registry.addResourceHandler("/springAiReactAgent/", "/springAiReactAgent/**")
                 .addResourceLocations("classpath:/static/springAiReactAgentUi/")
                 .setCachePeriod(3600)
                 .resourceChain(true)
                 .addResolver(new PathResourceResolver() {
-                    @Override
-                    protected Resource getResource(String resourcePath, Resource location) throws IOException {
-                        Resource requestedResource = location.createRelative(resourcePath);
 
-                        // 如果是API请求，不处理
-                        if (resourcePath.startsWith("api/")) {
-                            return null;
+                    @Override
+                    protected Resource getResource(@NonNull String resourcePath, @NonNull Resource location) throws IOException {
+                        if (resourcePath.equals("/springAiReactAgent/")) {
+                            return location.createRelative("index.html");
                         }
 
-                        // 如果请求的资源存在，直接返回
+                        Resource requestedResource = location.createRelative(resourcePath);
                         if (requestedResource.exists() && requestedResource.isReadable()) {
                             return requestedResource;
                         }
 
-                        // 对于不存在的资源，如果不是静态文件（没有扩展名或者是HTML），返回index.html
-                        // 这样可以支持前端路由
-                        if (!resourcePath.contains(".") || resourcePath.endsWith(".html")) {
-                            return new ClassPathResource("/static/springAiReactAgentUi/index.html");
+                        String indexPath = resourcePath.endsWith("/") ? resourcePath + "index.html" : resourcePath + "/index.html";
+                        Resource indexResource = location.createRelative(indexPath);
+                        if (indexResource.exists() && indexResource.isReadable()) {
+                            return indexResource;
                         }
 
                         return null;
@@ -57,10 +56,6 @@ public class WebConfig implements WebMvcConfigurer {
      */
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        // 将/springAiReactAgent路径重定向到/springAiReactAgent/
         registry.addRedirectViewController("/springAiReactAgent", "/springAiReactAgent/");
-
-        // 将/springAiReactAgent/路径映射到index.html
-        registry.addViewController("/springAiReactAgent/").setViewName("forward:/springAiReactAgent/index.html");
     }
 }

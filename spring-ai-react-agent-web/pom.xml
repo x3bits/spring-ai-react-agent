@@ -58,6 +58,12 @@
             <version>${project.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>com.x3bits.springaireactagent</groupId>
+            <artifactId>spring-ai-react-agent-evaluation</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- MyBatis Dependencies -->
         <dependency>
             <groupId>org.mybatis.spring.boot</groupId>
@@ -83,17 +89,7 @@
 
     <build>
         <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
-                <configuration>
-                    <source>21</source>
-                    <target>21</target>
-                    <parameters>true</parameters>
-                </configuration>
-            </plugin>
-
+    
             <!-- Frontend Maven Plugin for Node.js and pnpm -->
             <plugin>
                 <groupId>com.github.eirslett</groupId>
